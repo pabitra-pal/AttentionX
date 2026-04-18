@@ -1,0 +1,26 @@
+# AttentionX — Python Dependencies
+# Install with: pip install -r requirements.txt
+
+# Web framework
+fastapi>=0.111.0
+uvicorn[standard]>=0.29.0
+python-multipart>=0.0.9
+
+# AI / ML
+anthropic>=0.25.0            # Claude API (moment selection + hooks)
+openai-whisper>=20231117     # Speech-to-text transcription
+torch>=2.0.0                 # Required by Whisper
+
+# Audio analysis
+librosa>=0.10.0
+scipy>=1.12.0
+
+# Video / Image processing
+opencv-python-headless>=4.9.0
+mediapipe>=0.10.0            # Face detection for smart-crop
+
+# FFmpeg Python wrapper (optional — we call ffmpeg via subprocess)
+# Ensure ffmpeg binary is installed: apt install ffmpeg
+
+# Utilities
+numpy>=1.24.0

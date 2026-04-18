@@ -1,0 +1,561 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AttentionX — AI Content Repurposing Engine</title>
+  <style>
+    /* ── Reset & base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg:       #0a0a0f;
+      --surface:  #13131c;
+      --card:     #1a1a28;
+      --border:   #2a2a40;
+      --accent:   #7c3aed;
+      --accent2:  #a855f7;
+      --gold:     #f59e0b;
+      --green:    #10b981;
+      --red:      #ef4444;
+      --text:     #e2e2f0;
+      --muted:    #6b7280;
+      --radius:   14px;
+      --glow:     0 0 32px rgba(124,58,237,.35);
+    }
+    body {
+      font-family: 'Inter', system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Background glow orbs ─────────────────────── */
+    .orb {
+      position: fixed; border-radius: 50%; filter: blur(100px);
+      opacity: .18; pointer-events: none; z-index: 0;
+    }
+    .orb-1 { width:500px; height:500px; background:#7c3aed; top:-150px; left:-100px; }
+    .orb-2 { width:400px; height:400px; background:#2563eb; bottom:-100px; right:-80px; }
+    .orb-3 { width:300px; height:300px; background:#f59e0b; top:40%; left:55%; }
+
+    /* ── Layout ───────────────────────────────────── */
+    .container { max-width: 900px; margin: 0 auto; padding: 24px 20px; position: relative; z-index: 1; }
+
+    /* ── Header ──────────────────────────────────── */
+    header { text-align: center; padding: 48px 0 36px; }
+    .logo  { display: inline-flex; align-items: center; gap: 12px; margin-bottom: 18px; }
+    .logo-icon {
+      width: 52px; height: 52px; border-radius: 14px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center; font-size: 26px;
+      box-shadow: var(--glow);
+    }
+    .logo-text { font-size: 2rem; font-weight: 800; letter-spacing: -1px;
+      background: linear-gradient(135deg, #a855f7, #7c3aed, #f59e0b);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    header p { color: var(--muted); font-size: 1.05rem; max-width: 520px; margin: 0 auto; }
+
+    /* ── Cards ───────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 28px;
+      margin-bottom: 20px;
+    }
+
+    /* ── Upload zone ─────────────────────────────── */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: var(--radius);
+      padding: 56px 20px;
+      text-align: center;
+      cursor: pointer;
+      transition: all .2s;
+      position: relative;
+    }
+    #drop-zone:hover, #drop-zone.drag-over {
+      border-color: var(--accent);
+      background: rgba(124,58,237,.07);
+      box-shadow: var(--glow);
+    }
+    .drop-icon { font-size: 3rem; margin-bottom: 14px; display: block; }
+    .drop-title { font-size: 1.2rem; font-weight: 700; margin-bottom: 6px; }
+    .drop-sub { color: var(--muted); font-size: .9rem; }
+    #file-input { display: none; }
+
+    /* ── Primary button ──────────────────────────── */
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 12px 28px; border-radius: 10px; font-size: .95rem;
+      font-weight: 600; cursor: pointer; border: none; transition: all .2s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; box-shadow: var(--glow);
+    }
+    .btn-primary:hover { transform: translateY(-1px); box-shadow: 0 0 40px rgba(124,58,237,.5); }
+    .btn-primary:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+    .btn-outline {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--text); text-decoration: none;
+    }
+    .btn-outline:hover { border-color: var(--accent); color: var(--accent2); }
+
+    /* ── File preview ────────────────────────────── */
+    #file-preview {
+      display: none; align-items: center; gap: 14px;
+      background: rgba(124,58,237,.08); border: 1px solid rgba(124,58,237,.3);
+      border-radius: 10px; padding: 14px 18px; margin-top: 16px;
+    }
+    #file-preview .file-icon { font-size: 1.8rem; }
+    #file-preview .file-info { flex: 1; }
+    #file-preview .file-name { font-weight: 600; font-size: .95rem; }
+    #file-preview .file-size { color: var(--muted); font-size: .82rem; margin-top: 2px; }
+    .remove-btn { background: none; border: none; color: var(--muted); cursor: pointer;
+      font-size: 1.2rem; padding: 4px; border-radius: 6px; transition: color .15s; }
+    .remove-btn:hover { color: var(--red); }
+
+    /* ── Options grid ────────────────────────────── */
+    .options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+    .option-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 14px 16px; cursor: pointer;
+      transition: all .15s; position: relative;
+    }
+    .option-card input[type=checkbox] { position: absolute; opacity: 0; pointer-events: none; }
+    .option-card.checked { border-color: var(--accent); background: rgba(124,58,237,.1); }
+    .option-title { font-weight: 600; font-size: .9rem; margin-bottom: 3px;
+      display: flex; align-items: center; gap: 6px; }
+    .option-desc { color: var(--muted); font-size: .8rem; line-height: 1.4; }
+    .check-icon { opacity: 0; color: var(--accent2); font-size: .9rem; }
+    .option-card.checked .check-icon { opacity: 1; }
+
+    /* ── Progress ────────────────────────────────── */
+    #progress-section { display: none; }
+    .progress-bar-wrap {
+      background: var(--surface); border-radius: 99px; height: 8px;
+      overflow: hidden; margin: 12px 0;
+    }
+    .progress-bar {
+      height: 100%; border-radius: 99px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2), var(--gold));
+      transition: width .4s ease;
+    }
+    .progress-steps { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    .step-badge {
+      font-size: .76rem; padding: 4px 10px; border-radius: 99px;
+      background: var(--surface); border: 1px solid var(--border); color: var(--muted);
+      transition: all .3s;
+    }
+    .step-badge.active { border-color: var(--accent2); color: var(--accent2);
+      background: rgba(124,58,237,.12); }
+    .step-badge.done { border-color: var(--green); color: var(--green);
+      background: rgba(16,185,129,.08); }
+
+    /* ── Results ─────────────────────────────────── */
+    #results-section { display: none; }
+    .results-header { display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 18px; flex-wrap: wrap; gap: 10px; }
+    .results-count {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(16,185,129,.1); border: 1px solid rgba(16,185,129,.3);
+      color: var(--green); padding: 6px 14px; border-radius: 99px; font-size: .85rem; font-weight: 600;
+    }
+    .clip-card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 20px; margin-bottom: 14px;
+      display: flex; gap: 18px; align-items: flex-start;
+      transition: border-color .15s;
+    }
+    .clip-card:hover { border-color: var(--accent); }
+    .clip-num {
+      min-width: 40px; height: 40px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: grid; place-items: center; font-weight: 800; font-size: 1rem;
+    }
+    .clip-body { flex: 1; }
+    .clip-hook { font-size: 1rem; font-weight: 700; margin-bottom: 6px;
+      background: linear-gradient(90deg, var(--accent2), var(--gold));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+    .clip-reason { color: var(--muted); font-size: .85rem; margin-bottom: 10px; line-height: 1.5; }
+    .clip-meta { display: flex; gap: 10px; flex-wrap: wrap; }
+    .meta-badge {
+      font-size: .75rem; padding: 3px 10px; border-radius: 99px;
+      background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    }
+    .clip-actions { display: flex; gap: 8px; align-items: center; }
+    .download-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 9px 18px; background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff; border-radius: 8px; font-size: .85rem; font-weight: 600;
+      text-decoration: none; transition: all .2s; border: none; cursor: pointer;
+    }
+    .download-btn:hover { transform: translateY(-1px); box-shadow: var(--glow); }
+
+    /* ── Transcript preview ──────────────────────── */
+    .transcript-box {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+      padding: 14px 16px; font-size: .82rem; color: var(--muted); line-height: 1.7;
+      max-height: 80px; overflow: hidden; position: relative; margin-top: 12px;
+    }
+    .transcript-box::after {
+      content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 30px;
+      background: linear-gradient(transparent, var(--surface));
+    }
+
+    /* ── Status message ──────────────────────────── */
+    #status-msg { font-size: .9rem; color: var(--muted); min-height: 20px; margin-top: 4px; }
+
+    /* ── Error box ───────────────────────────────── */
+    .error-box {
+      background: rgba(239,68,68,.08); border: 1px solid rgba(239,68,68,.3);
+      border-radius: 10px; padding: 14px 16px; color: var(--red); font-size: .9rem;
+      display: none; margin-top: 12px;
+    }
+
+    /* ── Features pills ──────────────────────────── */
+    .features { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center;
+      margin-top: 18px; }
+    .feature-pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 6px 14px; border-radius: 99px;
+      border: 1px solid var(--border); background: var(--surface);
+      font-size: .8rem; color: var(--muted);
+    }
+
+    /* ── Upload actions ──────────────────────────── */
+    .upload-actions { display: flex; justify-content: center; margin-top: 20px; }
+
+    @media (max-width: 600px) {
+      .options-grid { grid-template-columns: 1fr; }
+      .clip-card { flex-direction: column; }
+      .clip-actions { flex-direction: column; align-items: flex-start; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- Background orbs -->
+<div class="orb orb-1"></div>
+<div class="orb orb-2"></div>
+<div class="orb orb-3"></div>
+
+<div class="container">
+
+  <!-- Header -->
+  <header>
+    <div class="logo">
+      <div class="logo-icon">⚡</div>
+      <div class="logo-text">AttentionX</div>
+    </div>
+    <p>Turn long-form videos into <strong>viral short clips</strong> automatically using AI — with smart cropping, karaoke captions &amp; viral hooks.</p>
+    <div class="features">
+      <span class="feature-pill">🎯 Emotional Peak Detection</span>
+      <span class="feature-pill">📱 Smart 9:16 Crop</span>
+      <span class="feature-pill">✍️ Auto Captions</span>
+      <span class="feature-pill">🤖 Claude AI</span>
+      <span class="feature-pill">🎵 Whisper ASR</span>
+    </div>
+  </header>
+
+  <!-- Upload Card -->
+  <div class="card" id="upload-card">
+    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:18px;">📤 Upload Your Video</h2>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <span class="drop-icon">🎬</span>
+      <div class="drop-title">Drop your video here</div>
+      <div class="drop-sub">or click to browse — MP4, MOV, AVI, MKV, WebM supported</div>
+      <input type="file" id="file-input" accept="video/*" />
+    </div>
+
+    <div id="file-preview">
+      <span class="file-icon">🎥</span>
+      <div class="file-info">
+        <div class="file-name" id="preview-name">—</div>
+        <div class="file-size" id="preview-size">—</div>
+      </div>
+      <button class="remove-btn" onclick="clearFile()" title="Remove">✕</button>
+    </div>
+
+    <!-- Options -->
+    <h3 style="font-size:.9rem;font-weight:700;color:var(--muted);margin:22px 0 10px;text-transform:uppercase;letter-spacing:.05em;">Processing Options</h3>
+    <div class="options-grid">
+      <div class="option-card checked" onclick="toggleOption(this)">
+        <input type="checkbox" name="peaks" checked />
+        <div class="option-title">🔥 Emotional Peaks <span class="check-icon">✓</span></div>
+        <div class="option-desc">Detect high-energy audio moments using Librosa RMS analysis</div>
+      </div>
+      <div class="option-card checked" onclick="toggleOption(this)">
+        <input type="checkbox" name="face" checked />
+        <div class="option-title">😊 Smart Face Crop <span class="check-icon">✓</span></div>
+        <div class="option-desc">MediaPipe face detection for perfect 9:16 vertical framing</div>
+      </div>
+      <div class="option-card checked" onclick="toggleOption(this)">
+        <input type="checkbox" name="captions" checked />
+        <div class="option-title">💬 Karaoke Captions <span class="check-icon">✓</span></div>
+        <div class="option-desc">Word-level timed captions burnt into the video</div>
+      </div>
+      <div class="option-card checked" onclick="toggleOption(this)">
+        <input type="checkbox" name="hooks" checked />
+        <div class="option-title">🚀 Viral Hook Headlines <span class="check-icon">✓</span></div>
+        <div class="option-desc">Claude AI generates scroll-stopping opening text for each clip</div>
+      </div>
+    </div>
+
+    <div class="upload-actions">
+      <button class="btn btn-primary" id="process-btn" onclick="startProcessing()" disabled>
+        ⚡ Generate Clips
+      </button>
+    </div>
+
+    <div class="error-box" id="error-box"></div>
+  </div>
+
+  <!-- Progress Card -->
+  <div class="card" id="progress-section">
+    <h2 style="font-size:1.1rem;font-weight:700;margin-bottom:4px;">🔄 Processing Your Video</h2>
+    <div id="status-msg">Initialising…</div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar" id="progress-bar" style="width:0%"></div>
+    </div>
+    <div class="progress-steps">
+      <span class="step-badge" id="step-transcribe">🎙️ Whisper ASR</span>
+      <span class="step-badge" id="step-peaks">📊 Peak Detection</span>
+      <span class="step-badge" id="step-ai">🤖 Claude AI</span>
+      <span class="step-badge" id="step-face">😊 Face Crop</span>
+      <span class="step-badge" id="step-render">🎬 FFmpeg Render</span>
+    </div>
+    <div id="transcript-preview-wrap" style="display:none">
+      <div style="font-size:.8rem;color:var(--muted);margin-top:14px;margin-bottom:4px;">Transcript preview:</div>
+      <div class="transcript-box" id="transcript-preview"></div>
+    </div>
+  </div>
+
+  <!-- Results -->
+  <div id="results-section">
+    <div class="results-header">
+      <div class="results-count" id="results-count">✅ 0 Clips Ready</div>
+      <button class="btn btn-outline" onclick="resetApp()" style="font-size:.85rem;padding:8px 16px;">
+        ↩ Process Another
+      </button>
+    </div>
+    <div id="clips-container"></div>
+  </div>
+
+</div>
+
+<script>
+  // ── State ────────────────────────────────────────
+  let selectedFile = null;
+  let jobId = null;
+  let pollTimer = null;
+
+  // ── Drag & Drop ──────────────────────────────────
+  const dropZone = document.getElementById('drop-zone');
+  const fileInput = document.getElementById('file-input');
+
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    const f = e.dataTransfer.files[0];
+    if (f) setFile(f);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files[0]) setFile(fileInput.files[0]);
+  });
+
+  function setFile(f) {
+    selectedFile = f;
+    document.getElementById('preview-name').textContent = f.name;
+    document.getElementById('preview-size').textContent = formatBytes(f.size);
+    document.getElementById('file-preview').style.display = 'flex';
+    document.getElementById('process-btn').disabled = false;
+    hideError();
+  }
+
+  function clearFile() {
+    selectedFile = null;
+    fileInput.value = '';
+    document.getElementById('file-preview').style.display = 'none';
+    document.getElementById('process-btn').disabled = true;
+  }
+
+  // ── Option toggle ─────────────────────────────────
+  function toggleOption(card) {
+    card.classList.toggle('checked');
+    card.querySelector('input').checked = card.classList.contains('checked');
+  }
+
+  // ── Upload & Process ──────────────────────────────
+  async function startProcessing() {
+    if (!selectedFile) return;
+    hideError();
+
+    const btn = document.getElementById('process-btn');
+    btn.disabled = true;
+    btn.textContent = '⏳ Uploading…';
+
+    const formData = new FormData();
+    formData.append('file', selectedFile);
+
+    try {
+      const res  = await fetch('/upload', { method: 'POST', body: formData });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Upload failed');
+      jobId = data.job_id;
+
+      // Show progress section
+      document.getElementById('progress-section').style.display = 'block';
+      document.getElementById('results-section').style.display = 'none';
+      btn.textContent = '⚡ Generate Clips';
+
+      pollTimer = setInterval(pollStatus, 1500);
+    } catch (err) {
+      showError(err.message);
+      btn.disabled = false;
+      btn.textContent = '⚡ Generate Clips';
+    }
+  }
+
+  // ── Polling ───────────────────────────────────────
+  async function pollStatus() {
+    if (!jobId) return;
+    try {
+      const res  = await fetch(`/status/${jobId}`);
+      const data = await res.json();
+      updateUI(data);
+      if (data.status === 'complete' || data.status === 'error') {
+        clearInterval(pollTimer);
+      }
+    } catch { /* network hiccup — retry */ }
+  }
+
+  // ── UI Update ─────────────────────────────────────
+  const stepMap = {
+    transcribing:   'step-transcribe',
+    analyzing:      'step-peaks',
+    ai_analysis:    'step-ai',
+    rendering:      'step-face',
+    complete:       'step-render',
+  };
+
+  function updateUI(job) {
+    document.getElementById('status-msg').textContent = job.message || '';
+    document.getElementById('progress-bar').style.width = (job.progress || 0) + '%';
+
+    // Step badges
+    const order = ['step-transcribe','step-peaks','step-ai','step-face','step-render'];
+    const current = stepMap[job.status] || '';
+    const idx = order.indexOf(current);
+    order.forEach((id, i) => {
+      const el = document.getElementById(id);
+      el.classList.remove('active','done');
+      if (i < idx) el.classList.add('done');
+      else if (i === idx) el.classList.add('active');
+    });
+
+    // Transcript preview
+    if (job.transcript_preview) {
+      document.getElementById('transcript-preview-wrap').style.display = 'block';
+      document.getElementById('transcript-preview').textContent = job.transcript_preview + '…';
+    }
+
+    // Live clips (show as they render)
+    if (job.clips && job.clips.length > 0) {
+      renderClips(job.clips, job.status === 'complete');
+    }
+
+    if (job.status === 'complete') {
+      document.getElementById('progress-bar').style.width = '100%';
+      document.getElementById('results-section').style.display = 'block';
+    }
+
+    if (job.status === 'error') {
+      showError(job.error || job.message || 'Unknown error');
+      document.getElementById('progress-section').style.display = 'none';
+      document.getElementById('process-btn').disabled = false;
+    }
+  }
+
+  function renderClips(clips, final) {
+    document.getElementById('results-section').style.display = 'block';
+    document.getElementById('results-count').textContent =
+      `✅ ${clips.length} Clip${clips.length !== 1 ? 's' : ''} ${final ? 'Ready' : 'Rendering…'}`;
+
+    const container = document.getElementById('clips-container');
+    container.innerHTML = '';
+
+    clips.forEach((clip, i) => {
+      const styleIcon = { bold_white:'⚪', yellow_outline:'🟡', fire_red:'🔴' };
+      const icon = styleIcon[clip.style] || '⚪';
+
+      const card = document.createElement('div');
+      card.className = 'clip-card';
+      card.innerHTML = `
+        <div class="clip-num">${i + 1}</div>
+        <div class="clip-body">
+          <div class="clip-hook">${escHtml(clip.hook)}</div>
+          <div class="clip-reason">${escHtml(clip.reason)}</div>
+          <div class="clip-meta">
+            <span class="meta-badge">⏱ ${formatTime(clip.start)} → ${formatTime(clip.end)}</span>
+            <span class="meta-badge">⏳ ${clip.duration}s</span>
+            ${clip.size_mb ? `<span class="meta-badge">💾 ${clip.size_mb} MB</span>` : ''}
+            <span class="meta-badge">${icon} ${clip.style?.replace('_',' ') || 'caption'}</span>
+          </div>
+        </div>
+        <div class="clip-actions">
+          <a class="download-btn" href="/download/${jobId}/${clip.filename}" download="${clip.filename}">
+            ⬇ Download
+          </a>
+        </div>
+      `;
+      container.appendChild(card);
+    });
+  }
+
+  // ── Reset ──────────────────────────────────────────
+  function resetApp() {
+    clearInterval(pollTimer);
+    jobId = null;
+    clearFile();
+    document.getElementById('progress-section').style.display = 'none';
+    document.getElementById('results-section').style.display = 'none';
+    document.getElementById('transcript-preview-wrap').style.display = 'none';
+    document.getElementById('progress-bar').style.width = '0%';
+    ['step-transcribe','step-peaks','step-ai','step-face','step-render']
+      .forEach(id => {
+        const el = document.getElementById(id);
+        el.classList.remove('active','done');
+      });
+    hideError();
+  }
+
+  // ── Helpers ────────────────────────────────────────
+  function formatBytes(b) {
+    if (b < 1024) return b + ' B';
+    if (b < 1_048_576) return (b/1024).toFixed(1) + ' KB';
+    return (b/1_048_576).toFixed(1) + ' MB';
+  }
+  function formatTime(s) {
+    const m = Math.floor(s/60), sec = Math.floor(s%60);
+    return `${m}:${String(sec).padStart(2,'0')}`;
+  }
+  function escHtml(t='') {
+    return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+  function showError(msg) {
+    const box = document.getElementById('error-box');
+    box.textContent = '⚠ ' + msg;
+    box.style.display = 'block';
+  }
+  function hideError() {
+    document.getElementById('error-box').style.display = 'none';
+  }
+</script>
+</body>
+</html>
